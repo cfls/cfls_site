@@ -53,7 +53,7 @@
                 x-show="selectedDay"
                 x-transition.opacity
                 class="fixed inset-0 bg-black bg-opacity-70 backdrop-blur-sm flex items-center justify-center z-50 p-4"
-                wire:cloak
+                x-cloak
         >
 
             <div
