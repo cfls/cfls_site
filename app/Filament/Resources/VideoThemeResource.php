@@ -58,6 +58,92 @@ class VideoThemeResource extends Resource
                     ->label('Statut')
                     ->required()
                     ->default(true),
+                static::framingSection(),
+            ]);
+    }
+
+    /**
+     * Per-video crop for mis-centred signers. Off by default, so a video keeps
+     * the shared framing until an admin adjusts it. The corrected preview only
+     * refreshes on « Prévisualiser », so moving X/Y doesn't request a new
+     * Cloudinary transformation each time.
+     */
+    protected static function framingSection(): Forms\Components\Section
+    {
+        $limit = VideoTheme::CROP_LIMIT;
+
+        return Forms\Components\Section::make('Cadrage de la vidéo')
+            ->description('À utiliser uniquement pour les vidéos mal centrées. Les autres gardent leur cadrage actuel.')
+            ->collapsible()
+            ->schema([
+                Forms\Components\Toggle::make('custom_crop')
+                    ->label('Ajuster le cadrage')
+                    ->default(false)
+                    ->live(),
+                Forms\Components\Grid::make(2)
+                    ->schema([
+                        Forms\Components\TextInput::make('crop_x')
+                            ->label('Position horizontale (X)')
+                            ->visible(fn (Forms\Get $get): bool => (bool) $get('custom_crop'))
+                            ->helperText('En pixels. Positif : le cadre se déplace vers la droite ; négatif : vers la gauche.')
+                            ->numeric()
+                            ->integer()
+                            ->required()
+                            ->default(0)
+                            ->step(10)
+                            ->minValue(-$limit)
+                            ->maxValue($limit)
+                            ->suffix('px')
+                            ->dehydratedWhenHidden(),
+                        Forms\Components\TextInput::make('crop_y')
+                            ->label('Position verticale (Y)')
+                            ->visible(fn (Forms\Get $get): bool => (bool) $get('custom_crop'))
+                            ->helperText('Sans effet sur les vidéos 16:9 : le cadre 5:4 en occupe déjà toute la hauteur.')
+                            ->numeric()
+                            ->integer()
+                            ->required()
+                            ->default(0)
+                            ->step(10)
+                            ->minValue(-$limit)
+                            ->maxValue($limit)
+                            ->suffix('px')
+                            ->dehydratedWhenHidden(),
+                    ]),
+                Forms\Components\Hidden::make('preview_framing')
+                    ->dehydrated(false)
+                    ->afterStateHydrated(fn (Forms\Set $set, ?VideoTheme $record) => $set('preview_framing', $record?->framing)),
+                Forms\Components\Actions::make([
+                    Forms\Components\Actions\Action::make('previewFraming')
+                        ->label('Prévisualiser la vidéo')
+                        ->icon('heroicon-o-play')
+                        ->visible(fn (Forms\Get $get): bool => (bool) $get('custom_crop'))
+                        ->action(fn (Forms\Get $get, Forms\Set $set) => $set(
+                            'preview_framing',
+                            VideoTheme::framingFor(
+                                (int) max(-$limit, min($limit, (int) $get('crop_x'))),
+                                (int) max(-$limit, min($limit, (int) $get('crop_y'))),
+                            ),
+                        )),
+                    Forms\Components\Actions\Action::make('resetFraming')
+                        ->label('Réinitialiser le cadrage')
+                        ->icon('heroicon-o-arrow-uturn-left')
+                        ->color('gray')
+                        ->action(function (Forms\Set $set): void {
+                            $set('custom_crop', false);
+                            $set('crop_x', 0);
+                            $set('crop_y', 0);
+                            $set('preview_framing', null);
+                        }),
+                ]),
+                Forms\Components\Placeholder::make('framingPreview')
+                    ->hiddenLabel()
+                    ->content(fn (Forms\Get $get, ?VideoTheme $record) => view('filament.forms.video-crop-preview', [
+                        'currentUrl' => $record?->signVideoUrl(),
+                        'correctedUrl' => $get('custom_crop') && $get('preview_framing')
+                            ? $record?->signVideoUrl($get('preview_framing'))
+                            : null,
+                    ]))
+                    ->visibleOn('edit'),
             ]);
     }
 

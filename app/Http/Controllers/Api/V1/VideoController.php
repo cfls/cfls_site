@@ -28,7 +28,8 @@ class VideoController {
         $total = $query->count();
         $items = $query->orderBy('updated_at')->orderBy('id')->limit($limit)->get([
             'id', 'title', 'slug', 'type', 'theme_id', 'syllabu_id', 'url', 'active', 'updated_at',
-        ]);
+            'custom_crop', 'crop_x', 'crop_y',
+        ])->makeHidden(['custom_crop', 'crop_x', 'crop_y'])->append('framing');
 
         return response()->json([
             'data'          => $items,

@@ -45,3 +45,33 @@ function something()
 {
     // ..
 }
+
+/**
+ * A video (with its syllabu and theme) for the framing tests.
+ *
+ * @param  array<string, mixed>  $attributes
+ */
+function makeFramingVideo(array $attributes = []): App\Models\VideoTheme
+{
+    $syllabu = new App\Models\Syllabu;
+    $syllabu->title = 'Test syllabu';
+    $syllabu->slug = 'test-syllabu-'.uniqid();
+    $syllabu->save();
+
+    $theme = App\Models\Theme::create([
+        'title' => 'Test theme',
+        'slug' => 'test-theme-'.uniqid(),
+        'syllabu_id' => $syllabu->id,
+    ]);
+
+    $video = new App\Models\VideoTheme;
+    $video->title = 'Assiette';
+    $video->slug = 'assiette-'.Illuminate\Support\Str::random(6);
+    $video->theme_id = $theme->id;
+    $video->syllabu_id = $syllabu->id;
+    $video->url = 'https://res.cloudinary.com/dmhdsjmzf/video/upload/v1/Assiette_r2ecfb.mp4';
+    $video->active = true;
+    $video->forceFill($attributes)->save();
+
+    return $video->refresh();
+}
