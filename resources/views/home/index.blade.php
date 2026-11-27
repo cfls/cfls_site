@@ -4,7 +4,7 @@
         <x-closure-banner class="mt-6" />
     @endif
     @include('home.sections.title')
-{{--    @include('home.sections.information')--}}
+    @include('home.sections.information')
     @include('home.sections.commader')
     @include('home.sections.productsdigital')
 
