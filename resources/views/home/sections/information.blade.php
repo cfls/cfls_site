@@ -1,3 +1,4 @@
+@if (now()->lte(\Carbon\Carbon::parse('2026-12-01')->endOfDay()))
 <section class="bg-white dark:bg-gray-900 mb-4">
     <div class="max-w-screen-2xl mx-auto px-4 py-12">
 
@@ -10,12 +11,13 @@
             </div>
             <p class="text-lg font-bold text-yellow-800 dark:text-yellow-300">Avis / Notice</p>
             <p class="text-base font-bold text-yellow-700 dark:text-yellow-400">
-                Le CFLS est fermé aujourd'hui, le {{ \Carbon\Carbon::today()->locale('fr')->isoFormat('dddd D MMMM YYYY') }}.
+                Le CFLS sera fermé le lundi 30 novembre et le mardi 1er décembre 2026.
             </p>
             <p class="text-sm font-semibold text-yellow-600 dark:text-yellow-500">
-                Réouverture lundi {{ \Carbon\Carbon::parse('next monday')->locale('fr')->isoFormat('D MMMM YYYY') }}.
+                Réouverture le mercredi 2 décembre 2026.
             </p>
         </div>
 
     </div>
 </section>
+@endif
