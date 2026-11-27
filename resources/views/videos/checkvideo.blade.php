@@ -108,7 +108,7 @@
           <div class="thumb" data-video="{{ $v->videoUrl() }}">
             @if ($v->revisado)<span class="badge rev">Révisé</span>@endif
             @if (! is_null($v->desviacion))
-              <span class="badge">{{ round($v->desviacion * 100) }} %</span>
+              <span class="badge">{{ round($v->desviacion * 100) }} %@if ($v->videoTheme?->custom_crop && ! is_null($v->desviacion_corregida)) → {{ round($v->desviacion_corregida * 100) }} % · x_{{ $v->videoTheme->crop_x }}@endif</span>
             @endif
             <img loading="lazy" src="{{ $v->thumbnail() }}" alt="{{ $v->public_id }}">
           </div>

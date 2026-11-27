@@ -17,7 +17,7 @@ class VideoCheck extends Model
     ];
 
     protected $fillable = [
-        'video_theme_cloudinary_id', 'public_id', 'grupo', 'desviacion',
+        'video_theme_cloudinary_id', 'public_id', 'grupo', 'desviacion', 'desviacion_corregida',
         'frames_con_persona', 'frames_total', 'duracion', 'revisado',
     ];
 
@@ -28,6 +28,7 @@ class VideoCheck extends Model
 
     protected $casts = [
         'desviacion' => 'float',
+        'desviacion_corregida' => 'float',
         'duracion'   => 'float',
         'revisado'   => 'boolean',
     ];
@@ -36,13 +37,23 @@ class VideoCheck extends Model
     {
         $cloud = config('services.cloudinary.cloud_name');
 
-        return "https://res.cloudinary.com/{$cloud}/video/upload/so_{$offset},c_crop,w_0.85,h_0.85/ar_5:4,c_fill,w_{$width},q_auto,f_jpg/{$this->public_id}.jpg";
+        return "https://res.cloudinary.com/{$cloud}/video/upload/so_{$offset},{$this->framing($width)},f_jpg/{$this->public_id}.jpg";
     }
 
     public function videoUrl(): string
     {
         $cloud = config('services.cloudinary.cloud_name');
 
-        return "https://res.cloudinary.com/{$cloud}/video/upload/c_crop,w_0.85,h_0.85/ar_5:4,c_fill,w_720,q_auto/{$this->public_id}.mp4";
+        return "https://res.cloudinary.com/{$cloud}/video/upload/{$this->framing(720)}/{$this->public_id}.mp4";
+    }
+
+    /** The framing LSFBGo shows: the video's custom crop if it has one, else the shared one. */
+    private function framing(int $width): string
+    {
+        $custom = $this->videoTheme?->framing;
+
+        return $custom
+            ? "{$custom}/c_scale,w_{$width},q_auto"
+            : "c_crop,w_0.85,h_0.85/ar_5:4,c_fill,w_{$width},q_auto";
     }
 }
