@@ -140,6 +140,8 @@ class VideoThemeResource extends Resource
                                 (int) max(-$limit, min($limit, (int) $get('crop_y'))),
                                 (int) $get('crop_zoom'),
                                 $record->publicId(),
+                                $record->sourceWidth(),
+                                $record->sourceHeight(),
                             ) : null,
                         )),
                     Forms\Components\Actions\Action::make('resetFraming')

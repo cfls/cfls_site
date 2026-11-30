@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\VideoTheme;
+use App\Services\CloudinaryVideoSizes;
 use App\Services\SignerCentre;
 use Illuminate\Console\Command;
 use Illuminate\Http\Client\Pool;
@@ -16,7 +17,7 @@ class AutoCenterVideos extends Command
         {--id=* : Solo estos ids de video_themes_cloudinary}
         {--all : Incluye también los vídeos sin encuadre personalizado y se lo activa al guardar}';
 
-    protected $description = 'Calcula crop_x centrando a la persona en 3 fotogramas (por defecto solo los vídeos con encuadre personalizado)';
+    protected $description = 'Calcula crop_x centrando a la persona en 3 fotogramas y guarda el tamaño real de cada vídeo (por defecto solo los vídeos con encuadre personalizado)';
 
     /** Points of the video sampled, so a single gesture doesn't decide the centre. */
     private const OFFSETS = ['10p', '50p', '90p'];
@@ -24,7 +25,7 @@ class AutoCenterVideos extends Command
     /** Frames are measured at this width: plenty to find the signer, light to download. */
     private const FRAME_WIDTH = 480;
 
-    public function handle(SignerCentre $centre): int
+    public function handle(SignerCentre $centre, CloudinaryVideoSizes $sizes): int
     {
         $videos = VideoTheme::query()
             ->unless($this->option('all'), fn ($query) => $query->where('custom_crop', true))
@@ -39,37 +40,50 @@ class AutoCenterVideos extends Command
             return self::SUCCESS;
         }
 
+        $this->info('Leyendo el tamaño de los vídeos en Cloudinary…');
+        $sourceSizes = $sizes->all();
+
         $dryRun = (bool) $this->option('dry-run');
         $rows = [];
         $changed = 0;
         $skipped = 0;
 
-        $this->withProgressBar($videos, function (VideoTheme $video) use ($centre, $dryRun, &$rows, &$changed, &$skipped): void {
+        $this->withProgressBar($videos, function (VideoTheme $video) use ($centre, $sourceSizes, $dryRun, &$rows, &$changed, &$skipped): void {
+            $before = ['crop_x' => $video->crop_x, 'framing' => $video->custom_crop ? $video->framing : null];
+
+            [$width, $height] = $sourceSizes[rawurldecode((string) $video->publicId())] ?? [null, null];
+            $video->forceFill(['source_width' => $width, 'source_height' => $height]);
+
             $x = $this->measure($video, $centre);
 
             if ($x === null) {
-                $rows[] = [$video->id, $video->title, $video->crop_x, '—', 'sin persona / error'];
+                $rows[] = [$video->id, $video->title, $this->size($video), $before['crop_x'], '—', 'sin persona / error'];
                 $skipped++;
+                $this->saveSizeOnly($video, $dryRun);
 
                 return;
             }
 
-            if ($video->custom_crop && $x === $video->crop_x) {
+            $video->forceFill(['custom_crop' => true, 'crop_x' => $x]);
+
+            if ($video->framing === $before['framing']) {
+                $this->saveSizeOnly($video, $dryRun);
+
                 return;
             }
 
-            $rows[] = [$video->id, $video->title, $video->custom_crop ? $video->crop_x : 'común', $x, $dryRun ? 'dry-run' : 'guardado'];
+            $rows[] = [$video->id, $video->title, $this->size($video), $before['framing'] ? $before['crop_x'] : 'común', $x, $dryRun ? 'dry-run' : 'guardado'];
             $changed++;
 
             if (! $dryRun) {
-                $video->update(['custom_crop' => true, 'crop_x' => $x]);
+                $video->save();
             }
         });
 
         $this->newLine(2);
 
         if ($rows !== []) {
-            $this->table(['id', 'title', 'crop_x actual', 'crop_x nuevo', 'estado'], $rows);
+            $this->table(['id', 'title', 'origen', 'crop_x actual', 'crop_x nuevo', 'estado'], $rows);
         }
 
         $this->info("Vídeos: {$videos->count()} · cambian: {$changed} · omitidos: {$skipped}");
@@ -103,10 +117,31 @@ class AutoCenterVideos extends Command
             return null;
         }
 
-        $limit = VideoTheme::maxCropX($video->crop_zoom ?? VideoTheme::ZOOM_DEFAULT);
-        $x = (int) round($offsets->median() * VideoTheme::SOURCE_WIDTH);
+        $limit = VideoTheme::maxCropX($video->crop_zoom ?? VideoTheme::ZOOM_DEFAULT, $video->sourceWidth(), $video->sourceHeight());
+        $x = (int) round($offsets->median() * $video->sourceWidth());
 
         return max(-$limit, min($limit, $x));
+    }
+
+    /**
+     * Stores the measured size without touching updated_at: the framing LSFBGo
+     * plays is the same, so it has nothing to re-sync.
+     */
+    private function saveSizeOnly(VideoTheme $video, bool $dryRun): void
+    {
+        if ($dryRun || ! $video->isDirty(['source_width', 'source_height'])) {
+            return;
+        }
+
+        VideoTheme::whereKey($video->getKey())->toBase()->update([
+            'source_width' => $video->source_width,
+            'source_height' => $video->source_height,
+        ]);
+    }
+
+    private function size(VideoTheme $video): string
+    {
+        return "{$video->sourceWidth()}×{$video->sourceHeight()}";
     }
 
     private function frameUrl(string $url, string $offset): string

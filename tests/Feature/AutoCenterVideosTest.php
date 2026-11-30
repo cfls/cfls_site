@@ -1,7 +1,29 @@
 <?php
 
+use App\Services\CloudinaryVideoSizes;
 use App\Services\SignerCentre;
 use Illuminate\Support\Facades\Http;
+
+/**
+ * Stands in for the Cloudinary Admin API.
+ *
+ * @param  array<string, array{0: int, 1: int}>  $sizes
+ */
+function fakeVideoSizes(array $sizes = ['Assiette_r2ecfb' => [1920, 1080]]): void
+{
+    app()->instance(CloudinaryVideoSizes::class, new class($sizes) extends CloudinaryVideoSizes
+    {
+        /** @param  array<string, array{0: int, 1: int}>  $sizes */
+        public function __construct(private array $sizes) {}
+
+        public function all(): array
+        {
+            return $this->sizes;
+        }
+    });
+}
+
+beforeEach(fn () => fakeVideoSizes());
 
 /** A 480×270 frame: blue backdrop with a dark signer centred at $centreX. */
 function signerFrame(?int $centreX): string
@@ -114,4 +136,40 @@ it('only processes the given ids', function () {
 
     expect($chosen->refresh()->crop_x)->not->toBe(0)
         ->and($other->refresh()->crop_x)->toBe(0);
+});
+
+it('stores the real size of the video and frames it from that', function () {
+    fakeVideoSizes(['Assiette_r2ecfb' => [1920, 1056]]);
+    Http::fake(['res.cloudinary.com/*' => Http::response(signerFrame(240))]);
+    $video = makeFramingVideo(['custom_crop' => true]);
+
+    $this->artisan('videos:auto-center')->assertSuccessful();
+
+    expect($video->refresh()->only(['source_width', 'source_height']))->toBe(['source_width' => 1920, 'source_height' => 1056])
+        ->and($video->framing)->toStartWith('c_crop,w_1518,h_1056,g_center,x_0,y_0/')
+        ->and($video->framing)->toContain('c_scale,w_720,h_76/');
+});
+
+it('shows a source already in 5:4 whole, with no band', function () {
+    fakeVideoSizes(['Assiette_r2ecfb' => [720, 576]]);
+    Http::fake(['res.cloudinary.com/*' => Http::response(signerFrame(258))]);
+    $video = makeFramingVideo(['custom_crop' => true]);
+
+    $this->artisan('videos:auto-center')->assertSuccessful();
+
+    expect($video->refresh()->framing)->toBe('c_crop,w_720,h_576,g_center,x_0,y_0')
+        ->and($video->stillFraming())->toBe('c_crop,w_720,h_576,g_center,x_0,y_0');
+});
+
+it('stores the size of an already centred video without making the app re-sync it', function () {
+    Http::fake(['res.cloudinary.com/*' => Http::response(signerFrame(240))]);
+    $video = makeFramingVideo(['custom_crop' => true]);
+    $video->timestamps = false;
+    $video->forceFill(['updated_at' => now()->subWeek()])->save();
+    $updatedAt = $video->refresh()->updated_at;
+
+    $this->artisan('videos:auto-center')->assertSuccessful();
+
+    expect($video->refresh()->source_width)->toBe(1920)
+        ->and((string) $video->updated_at)->toBe((string) $updatedAt);
 });

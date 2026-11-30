@@ -18,6 +18,8 @@ class VideoTheme extends Model
         'crop_x' => 'integer',
         'crop_y' => 'integer',
         'crop_zoom' => 'integer',
+        'source_width' => 'integer',
+        'source_height' => 'integer',
     ];
 
     /** The framing LSFBGo's signVideo() gives every sign video (720 px wide). */
@@ -53,7 +55,14 @@ class VideoTheme extends Model
     protected function framing(): Attribute
     {
         return Attribute::get(fn (): ?string => $this->custom_crop && $this->publicId()
-            ? self::framingFor($this->crop_x, $this->crop_y, $this->crop_zoom ?? self::ZOOM_DEFAULT, $this->publicId())
+            ? self::framingFor(
+                $this->crop_x,
+                $this->crop_y,
+                $this->crop_zoom ?? self::ZOOM_DEFAULT,
+                $this->publicId(),
+                $this->sourceWidth(),
+                $this->sourceHeight(),
+            )
             : null);
     }
 
@@ -61,8 +70,25 @@ class VideoTheme extends Model
     public function stillFraming(): ?string
     {
         return $this->custom_crop
-            ? self::stillFramingFor($this->crop_x, $this->crop_y, $this->crop_zoom ?? self::ZOOM_DEFAULT)
+            ? self::stillFramingFor(
+                $this->crop_x,
+                $this->crop_y,
+                $this->crop_zoom ?? self::ZOOM_DEFAULT,
+                $this->sourceWidth(),
+                $this->sourceHeight(),
+            )
             : null;
+    }
+
+    /** Width of the original video: nearly all are 1920 × 1080, so that is assumed until measured. */
+    public function sourceWidth(): int
+    {
+        return $this->source_width ?: self::SOURCE_WIDTH;
+    }
+
+    public function sourceHeight(): int
+    {
+        return $this->source_height ?: self::SOURCE_HEIGHT;
     }
 
     /**
@@ -71,12 +97,19 @@ class VideoTheme extends Model
      * The band is filled with the video's own top rows, stretched: they only
      * hold backdrop, so it continues seamlessly (b_auto pads video in white and
      * b_blurred smears the signer's head into it). An explicit size is needed:
-     * Cloudinary ignores X/Y on an aspect-ratio-only crop.
+     * Cloudinary ignores X/Y on an aspect-ratio-only crop. A source no wider
+     * than 5:4 can't be zoomed out: it is shown whole, with no band.
      */
-    public static function framingFor(int $x, int $y, int $zoom, string $publicId): string
-    {
-        [$crop, $width, $x] = self::crop($x, $y, $zoom);
-        $band = self::band($width);
+    public static function framingFor(
+        int $x,
+        int $y,
+        int $zoom,
+        string $publicId,
+        int $sourceWidth = self::SOURCE_WIDTH,
+        int $sourceHeight = self::SOURCE_HEIGHT,
+    ): string {
+        [$crop, $width, $height, $x] = self::crop($x, $y, $zoom, $sourceWidth, $sourceHeight);
+        $band = self::band($width, $height);
 
         if ($band === 0) {
             return $crop;
@@ -90,11 +123,16 @@ class VideoTheme extends Model
     }
 
     /** Same framing for a still frame: video layers don't apply to images, b_auto does. */
-    public static function stillFramingFor(int $x, int $y, int $zoom): string
-    {
-        [$crop, $width] = self::crop($x, $y, $zoom);
+    public static function stillFramingFor(
+        int $x,
+        int $y,
+        int $zoom,
+        int $sourceWidth = self::SOURCE_WIDTH,
+        int $sourceHeight = self::SOURCE_HEIGHT,
+    ): string {
+        [$crop, $width, $height] = self::crop($x, $y, $zoom, $sourceWidth, $sourceHeight);
 
-        if (self::band($width) === 0) {
+        if (self::band($width, $height) === 0) {
             return $crop;
         }
 
@@ -102,27 +140,27 @@ class VideoTheme extends Model
     }
 
     /**
-     * The crop step and the width and X it settled on.
+     * The crop step and the width, height and X it settled on.
      *
-     * @return array{0: string, 1: int, 2: int}
+     * @return array{0: string, 1: int, 2: int, 3: int}
      */
-    private static function crop(int $x, int $y, int $zoom): array
+    private static function crop(int $x, int $y, int $zoom, int $sourceWidth, int $sourceHeight): array
     {
-        $width = self::cropWidth($zoom);
-        $height = self::SOURCE_HEIGHT;
+        $width = self::cropWidth($zoom, $sourceWidth, $sourceHeight);
+        $height = min($sourceHeight, (int) round($width * 4 / 5));
 
-        $maxX = self::maxCropX($zoom);
-        $maxY = intdiv(self::SOURCE_HEIGHT - $height, 2);
+        $maxX = intdiv($sourceWidth - $width, 2);
+        $maxY = intdiv($sourceHeight - $height, 2);
         $x = max(-$maxX, min($maxX, $x));
         $y = max(-$maxY, min($maxY, $y));
 
-        return ["c_crop,w_{$width},h_{$height},g_center,x_{$x},y_{$y}", $width, $x];
+        return ["c_crop,w_{$width},h_{$height},g_center,x_{$x},y_{$y}", $width, $height, $x];
     }
 
     /** Height, in output pixels, of the band above the scaled-down crop. */
-    private static function band(int $width): int
+    private static function band(int $width, int $height): int
     {
-        return self::FRAME_HEIGHT - (int) floor(self::SOURCE_HEIGHT * self::FRAME_WIDTH / $width);
+        return max(0, self::FRAME_HEIGHT - (int) floor($height * self::FRAME_WIDTH / $width));
     }
 
     /** Cloudinary public id, as written in the URL (encoded, no version or extension). */
@@ -136,17 +174,17 @@ class VideoTheme extends Model
     }
 
     /** Width, in source pixels, of the crop for the given zoom. */
-    public static function cropWidth(int $zoom): int
+    public static function cropWidth(int $zoom, int $sourceWidth = self::SOURCE_WIDTH, int $sourceHeight = self::SOURCE_HEIGHT): int
     {
         $zoom = max(self::ZOOM_MIN, min(self::ZOOM_MAX, $zoom));
 
-        return min(self::SOURCE_WIDTH, (int) round(self::SOURCE_HEIGHT * 5 / 4 * $zoom / 100));
+        return min($sourceWidth, (int) round($sourceHeight * 5 / 4 * $zoom / 100));
     }
 
     /** Largest horizontal shift that keeps the crop inside the source. */
-    public static function maxCropX(int $zoom): int
+    public static function maxCropX(int $zoom, int $sourceWidth = self::SOURCE_WIDTH, int $sourceHeight = self::SOURCE_HEIGHT): int
     {
-        return intdiv(self::SOURCE_WIDTH - self::cropWidth($zoom), 2);
+        return intdiv($sourceWidth - self::cropWidth($zoom, $sourceWidth, $sourceHeight), 2);
     }
 
     /**
