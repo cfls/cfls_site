@@ -43,11 +43,11 @@
                 </div>
 
                 <!-- Imágenes con Alpine.js -->
-                <img x-show="active === 'mots'" x-cloak class=""
+                <img x-show="active === 'mots'" x-cloak class="bg-white"
                      src="{{ asset('storage/'.$croise->image_mot) }}"
                      alt="{{ $croise->title }}"/>
 
-                <img x-show="active === 'solutions'" x-cloak class=""
+                <img x-show="active === 'solutions'" x-cloak class="bg-white"
                      src="{{ asset('storage/'.$croise->image_solution) }}"
                      alt="Solutions"/>
 
