@@ -25,6 +25,6 @@ it('shows the shared framing for a video without a custom crop', function () {
 it('shows the corrected framing once a custom crop is set', function () {
     $check = makeVideoCheck(['custom_crop' => true, 'crop_x' => 136]);
 
-    expect($check->videoUrl())->toBe('https://res.cloudinary.com/dmhdsjmzf/video/upload/c_crop,ar_5:4,g_center,x_136,y_0/c_scale,w_720,q_auto/Assiette_r2ecfb.mp4')
-        ->and($check->thumbnail())->toBe('https://res.cloudinary.com/dmhdsjmzf/video/upload/so_50p,c_crop,ar_5:4,g_center,x_136,y_0/c_scale,w_360,q_auto,f_jpg/Assiette_r2ecfb.jpg');
+    expect($check->videoUrl())->toBe('https://res.cloudinary.com/dmhdsjmzf/video/upload/c_crop,w_1553,h_1080,g_center,x_136,y_0/c_pad,w_720,h_576,g_south,b_black/l_video:Assiette_r2ecfb,c_crop,w_1553,h_40,g_north,x_136,y_0/c_scale,w_720,h_76/fl_layer_apply,g_north/c_scale,w_720,q_auto/Assiette_r2ecfb.mp4')
+        ->and($check->thumbnail())->toBe('https://res.cloudinary.com/dmhdsjmzf/video/upload/so_50p,c_crop,w_1553,h_1080,g_center,x_136,y_0/c_pad,w_720,h_576,g_south,b_auto/c_scale,w_360,q_auto,f_jpg/Assiette_r2ecfb.jpg');
 });

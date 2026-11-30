@@ -3,8 +3,8 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\VideoThemeResource\Pages;
-use App\Filament\Resources\VideoThemeResource\RelationManagers;
 use App\Models\Syllabu;
+use App\Models\Theme;
 use App\Models\VideoTheme;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -12,15 +12,18 @@ use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Support\Str;
 
 class VideoThemeResource extends Resource
 {
     protected static ?string $model = VideoTheme::class;
 
     protected static ?string $navigationLabel = 'Vidéo Thèmes';
+
     protected static ?string $label = 'Vidéo Thème';
+
     protected static ?string $navigationGroup = 'Syllabus';
+
     protected static ?int $navigationSort = 3;
 
     public static function form(Form $form): Form
@@ -34,7 +37,7 @@ class VideoThemeResource extends Resource
                     ->required()
                     ->live(onBlur: true) // Updates the slug as you type or on blur
                     ->afterStateUpdated(function (callable $set, $state) {
-                        $set('slug', \Illuminate\Support\Str::slug($state));
+                        $set('slug', Str::slug($state));
                     }),
                 Forms\Components\TextInput::make('slug')
                     ->label('Slug')
@@ -43,7 +46,7 @@ class VideoThemeResource extends Resource
                 Forms\Components\Select::make('theme_id')
                     ->label('Theme')
                     ->required()
-                    ->options(\App\Models\Theme::all()->pluck('title', 'id')->toArray())
+                    ->options(Theme::all()->pluck('title', 'id')->toArray())
                     ->searchable(),
                 Forms\Components\Select::make('syllabu_id')
                     ->label('Syllabus')
@@ -80,7 +83,7 @@ class VideoThemeResource extends Resource
                     ->label('Ajuster le cadrage')
                     ->default(false)
                     ->live(),
-                Forms\Components\Grid::make(2)
+                Forms\Components\Grid::make(3)
                     ->schema([
                         Forms\Components\TextInput::make('crop_x')
                             ->label('Position horizontale (X)')
@@ -108,6 +111,19 @@ class VideoThemeResource extends Resource
                             ->maxValue($limit)
                             ->suffix('px')
                             ->dehydratedWhenHidden(),
+                        Forms\Components\TextInput::make('crop_zoom')
+                            ->label('Zoom arrière')
+                            ->visible(fn (Forms\Get $get): bool => (bool) $get('custom_crop'))
+                            ->helperText('En % du cadre 5:4. 100 : sans recul ; plus grand : la personne paraît plus loin.')
+                            ->numeric()
+                            ->integer()
+                            ->required()
+                            ->default(VideoTheme::ZOOM_DEFAULT)
+                            ->step(5)
+                            ->minValue(VideoTheme::ZOOM_MIN)
+                            ->maxValue(VideoTheme::ZOOM_MAX)
+                            ->suffix('%')
+                            ->dehydratedWhenHidden(),
                     ]),
                 Forms\Components\Hidden::make('preview_framing')
                     ->dehydrated(false)
@@ -117,12 +133,14 @@ class VideoThemeResource extends Resource
                         ->label('Prévisualiser la vidéo')
                         ->icon('heroicon-o-play')
                         ->visible(fn (Forms\Get $get): bool => (bool) $get('custom_crop'))
-                        ->action(fn (Forms\Get $get, Forms\Set $set) => $set(
+                        ->action(fn (Forms\Get $get, Forms\Set $set, ?VideoTheme $record) => $set(
                             'preview_framing',
-                            VideoTheme::framingFor(
+                            $record?->publicId() ? VideoTheme::framingFor(
                                 (int) max(-$limit, min($limit, (int) $get('crop_x'))),
                                 (int) max(-$limit, min($limit, (int) $get('crop_y'))),
-                            ),
+                                (int) $get('crop_zoom'),
+                                $record->publicId(),
+                            ) : null,
                         )),
                     Forms\Components\Actions\Action::make('resetFraming')
                         ->label('Réinitialiser le cadrage')
@@ -132,6 +150,7 @@ class VideoThemeResource extends Resource
                             $set('custom_crop', false);
                             $set('crop_x', 0);
                             $set('crop_y', 0);
+                            $set('crop_zoom', VideoTheme::ZOOM_DEFAULT);
                             $set('preview_framing', null);
                         }),
                 ]),
@@ -177,8 +196,7 @@ class VideoThemeResource extends Resource
                 Tables\Columns\IconColumn::make('active')
                     ->label('Statut')
                     ->boolean()
-                    ->sortable()
-
+                    ->sortable(),
 
             ])
             ->filters([
@@ -197,8 +215,7 @@ class VideoThemeResource extends Resource
                         Forms\Components\Select::make('theme_id')
                             ->label('Thème')
                             ->options(
-                                fn (Forms\Get $get) =>
-                                \App\Models\Theme::whereHas('videos', function ($query) use ($get) {
+                                fn (Forms\Get $get) => Theme::whereHas('videos', function ($query) use ($get) {
                                     $query->when(
                                         $get('syllabu_id'),
                                         fn ($q, $id) => $q->where('syllabu_id', $id)
@@ -212,20 +229,20 @@ class VideoThemeResource extends Resource
                     ->query(function (Builder $query, array $data): Builder {
                         return $query
                             ->when($data['syllabu_id'] ?? null, fn ($q) => $q->where('syllabu_id', $data['syllabu_id']))
-                            ->when($data['theme_id'] ?? null,    fn ($q) => $q->where('theme_id',   $data['theme_id']));
+                            ->when($data['theme_id'] ?? null, fn ($q) => $q->where('theme_id', $data['theme_id']));
                     })
                     ->indicateUsing(function (array $data): array {
                         $indicators = [];
 
-                        if (!empty($data['syllabu_id'])) {
+                        if (! empty($data['syllabu_id'])) {
                             $indicators[] = Tables\Filters\Indicator::make(
-                                'Syllabus: ' . (Syllabu::find($data['syllabu_id'])?->title ?? '')
+                                'Syllabus: '.(Syllabu::find($data['syllabu_id'])?->title ?? '')
                             )->removeField('syllabu_id');
                         }
 
-                        if (!empty($data['theme_id'])) {
+                        if (! empty($data['theme_id'])) {
                             $indicators[] = Tables\Filters\Indicator::make(
-                                'Thème: ' . (\App\Models\Theme::find($data['theme_id'])?->title ?? '')
+                                'Thème: '.(Theme::find($data['theme_id'])?->title ?? '')
                             )->removeField('theme_id');
                         }
 

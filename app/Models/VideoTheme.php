@@ -17,6 +17,7 @@ class VideoTheme extends Model
         'custom_crop' => 'boolean',
         'crop_x' => 'integer',
         'crop_y' => 'integer',
+        'crop_zoom' => 'integer',
     ];
 
     /** The framing LSFBGo's signVideo() gives every sign video (720 px wide). */
@@ -25,20 +26,127 @@ class VideoTheme extends Model
     /** Valid range, in pixels of a 1920×1080 source, for crop_x and crop_y. */
     public const CROP_LIMIT = 280;
 
+    /** Source size the custom framing is computed for. */
+    public const SOURCE_WIDTH = 1920;
+
+    public const SOURCE_HEIGHT = 1080;
+
+    /** Zoom-out range, in percent of the full-height 5:4 crop (1350×1080). */
+    public const ZOOM_MIN = 100;
+
+    public const ZOOM_MAX = 130;
+
+    public const ZOOM_DEFAULT = 115;
+
+    /** Output of the custom framing, before LSFBGo scales it down. */
+    public const FRAME_WIDTH = 720;
+
+    public const FRAME_HEIGHT = 576;
+
+    /** Source rows, from the top, stretched to fill the band above the signer: only backdrop. */
+    public const BACKDROP_ROWS = 40;
+
     /**
      * Cloudinary crop for a mis-centred video, or null to keep the shared
      * framing. LSFBGo prepends it to "c_scale,w_{width},q_auto".
      */
     protected function framing(): Attribute
     {
-        return Attribute::get(fn (): ?string => $this->custom_crop
-            ? self::framingFor($this->crop_x, $this->crop_y)
+        return Attribute::get(fn (): ?string => $this->custom_crop && $this->publicId()
+            ? self::framingFor($this->crop_x, $this->crop_y, $this->crop_zoom ?? self::ZOOM_DEFAULT, $this->publicId())
             : null);
     }
 
-    public static function framingFor(int $x, int $y): string
+    /** The custom framing for a still frame (thumbnail), or null without one. */
+    public function stillFraming(): ?string
     {
-        return "c_crop,ar_5:4,g_center,x_{$x},y_{$y}";
+        return $this->custom_crop
+            ? self::stillFramingFor($this->crop_x, $this->crop_y, $this->crop_zoom ?? self::ZOOM_DEFAULT)
+            : null;
+    }
+
+    /**
+     * Crops a box {$zoom} % wider than the full-height 5:4 one, shifted by X/Y
+     * (kept inside the source), and pads it back to 5:4 (720×576) at the top.
+     * The band is filled with the video's own top rows, stretched: they only
+     * hold backdrop, so it continues seamlessly (b_auto pads video in white and
+     * b_blurred smears the signer's head into it). An explicit size is needed:
+     * Cloudinary ignores X/Y on an aspect-ratio-only crop.
+     */
+    public static function framingFor(int $x, int $y, int $zoom, string $publicId): string
+    {
+        [$crop, $width, $x] = self::crop($x, $y, $zoom);
+        $band = self::band($width);
+
+        if ($band === 0) {
+            return $crop;
+        }
+
+        $rows = self::BACKDROP_ROWS;
+
+        return "{$crop}/c_pad,w_".self::FRAME_WIDTH.',h_'.self::FRAME_HEIGHT.',g_south,b_black'
+            ."/l_video:{$publicId},c_crop,w_{$width},h_{$rows},g_north,x_{$x},y_0"
+            .'/c_scale,w_'.self::FRAME_WIDTH.",h_{$band}/fl_layer_apply,g_north";
+    }
+
+    /** Same framing for a still frame: video layers don't apply to images, b_auto does. */
+    public static function stillFramingFor(int $x, int $y, int $zoom): string
+    {
+        [$crop, $width] = self::crop($x, $y, $zoom);
+
+        if (self::band($width) === 0) {
+            return $crop;
+        }
+
+        return "{$crop}/c_pad,w_".self::FRAME_WIDTH.',h_'.self::FRAME_HEIGHT.',g_south,b_auto';
+    }
+
+    /**
+     * The crop step and the width and X it settled on.
+     *
+     * @return array{0: string, 1: int, 2: int}
+     */
+    private static function crop(int $x, int $y, int $zoom): array
+    {
+        $width = self::cropWidth($zoom);
+        $height = self::SOURCE_HEIGHT;
+
+        $maxX = self::maxCropX($zoom);
+        $maxY = intdiv(self::SOURCE_HEIGHT - $height, 2);
+        $x = max(-$maxX, min($maxX, $x));
+        $y = max(-$maxY, min($maxY, $y));
+
+        return ["c_crop,w_{$width},h_{$height},g_center,x_{$x},y_{$y}", $width, $x];
+    }
+
+    /** Height, in output pixels, of the band above the scaled-down crop. */
+    private static function band(int $width): int
+    {
+        return self::FRAME_HEIGHT - (int) floor(self::SOURCE_HEIGHT * self::FRAME_WIDTH / $width);
+    }
+
+    /** Cloudinary public id, as written in the URL (encoded, no version or extension). */
+    public function publicId(): ?string
+    {
+        if (blank($this->url) || ! preg_match('#/upload/(?:v\d+/)?(.+)\.\w+$#', $this->url, $matches)) {
+            return null;
+        }
+
+        return str_replace('/', ':', $matches[1]);
+    }
+
+    /** Width, in source pixels, of the crop for the given zoom. */
+    public static function cropWidth(int $zoom): int
+    {
+        $zoom = max(self::ZOOM_MIN, min(self::ZOOM_MAX, $zoom));
+
+        return min(self::SOURCE_WIDTH, (int) round(self::SOURCE_HEIGHT * 5 / 4 * $zoom / 100));
+    }
+
+    /** Largest horizontal shift that keeps the crop inside the source. */
+    public static function maxCropX(int $zoom): int
+    {
+        return intdiv(self::SOURCE_WIDTH - self::cropWidth($zoom), 2);
     }
 
     /**
@@ -56,7 +164,7 @@ class VideoTheme extends Model
         return str_replace('/upload/', "/upload/{$transform}/", $this->url);
     }
 
-     public function syllabus(): BelongsTo
+    public function syllabus(): BelongsTo
     {
         return $this->belongsTo(Syllabu::class, 'syllabu_id');
     }
@@ -96,6 +204,7 @@ class VideoTheme extends Model
         if ($pos !== false && $pos > 0 && preg_match('/^\d/', mb_substr($title, $pos + 2))) {
             return trim(mb_substr($title, 0, $pos));
         }
+
         return $title;
     }
 }

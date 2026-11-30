@@ -15,7 +15,7 @@
                 <video wire:key="crop-corrected-{{ md5($correctedUrl) }}" src="{{ $correctedUrl }}" controls loop muted playsinline preload="metadata"
                     style="width: 100%; aspect-ratio: 5 / 4; background: #000; border-radius: 0.5rem;"></video>
             @else
-                <p style="font-size: 0.875rem; opacity: 0.7;">Activez « Ajuster le cadrage », réglez X et Y puis cliquez sur « Prévisualiser la vidéo ».</p>
+                <p style="font-size: 0.875rem; opacity: 0.7;">Activez « Ajuster le cadrage », réglez X et le zoom arrière puis cliquez sur « Prévisualiser la vidéo ».</p>
             @endif
         </figure>
     </div>

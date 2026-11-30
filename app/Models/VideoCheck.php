@@ -8,12 +8,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class VideoCheck extends Model
 {
     public const GRUPOS = [
-        'a_refaire'    => 'À refaire',
-        'decentre'     => 'Décentré',
+        'a_refaire' => 'À refaire',
+        'decentre' => 'Décentré',
         'sans_personne' => 'Sans personne',
-        'a_reviser'    => 'À réviser',
-        'ok'           => 'Correct',
-        'erreur'       => 'Erreur',
+        'a_reviser' => 'À réviser',
+        'ok' => 'Correct',
+        'erreur' => 'Erreur',
     ];
 
     protected $fillable = [
@@ -29,29 +29,27 @@ class VideoCheck extends Model
     protected $casts = [
         'desviacion' => 'float',
         'desviacion_corregida' => 'float',
-        'duracion'   => 'float',
-        'revisado'   => 'boolean',
+        'duracion' => 'float',
+        'revisado' => 'boolean',
     ];
 
     public function thumbnail(int $width = 360, string $offset = '50p'): string
     {
         $cloud = config('services.cloudinary.cloud_name');
 
-        return "https://res.cloudinary.com/{$cloud}/video/upload/so_{$offset},{$this->framing($width)},f_jpg/{$this->public_id}.jpg";
+        return "https://res.cloudinary.com/{$cloud}/video/upload/so_{$offset},{$this->framing($width, $this->videoTheme?->stillFraming())},f_jpg/{$this->public_id}.jpg";
     }
 
     public function videoUrl(): string
     {
         $cloud = config('services.cloudinary.cloud_name');
 
-        return "https://res.cloudinary.com/{$cloud}/video/upload/{$this->framing(720)}/{$this->public_id}.mp4";
+        return "https://res.cloudinary.com/{$cloud}/video/upload/{$this->framing(720, $this->videoTheme?->framing)}/{$this->public_id}.mp4";
     }
 
     /** The framing LSFBGo shows: the video's custom crop if it has one, else the shared one. */
-    private function framing(int $width): string
+    private function framing(int $width, ?string $custom): string
     {
-        $custom = $this->videoTheme?->framing;
-
         return $custom
             ? "{$custom}/c_scale,w_{$width},q_auto"
             : "c_crop,w_0.85,h_0.85/ar_5:4,c_fill,w_{$width},q_auto";

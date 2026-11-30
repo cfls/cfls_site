@@ -19,7 +19,7 @@ it('sends the crop of an adjusted video without exposing the raw fields', functi
 
     $item = $this->getJson('/api/v1/videos/sync')->assertOk()->json('data.0');
 
-    expect($item['framing'])->toBe('c_crop,ar_5:4,g_center,x_80,y_0')
+    expect($item['framing'])->toBe('c_crop,w_1553,h_1080,g_center,x_80,y_0/c_pad,w_720,h_576,g_south,b_black/l_video:Assiette_r2ecfb,c_crop,w_1553,h_40,g_north,x_80,y_0/c_scale,w_720,h_76/fl_layer_apply,g_north')
         ->and($item)->not->toHaveKeys(['custom_crop', 'crop_x', 'crop_y']);
 });
 
@@ -36,5 +36,5 @@ it('returns only the re-framed video to an incremental sync', function () {
 
     expect($items)->toHaveCount(1)
         ->and($items[0]['id'])->toBe($adjusted->id)
-        ->and($items[0]['framing'])->toBe('c_crop,ar_5:4,g_center,x_-120,y_0');
+        ->and($items[0]['framing'])->toBe('c_crop,w_1553,h_1080,g_center,x_-120,y_0/c_pad,w_720,h_576,g_south,b_black/l_video:Assiette_r2ecfb,c_crop,w_1553,h_40,g_north,x_-120,y_0/c_scale,w_720,h_76/fl_layer_apply,g_north');
 });
