@@ -51,10 +51,10 @@ class AdventVideoResource extends Resource
                     ->maxLength(255)
                     ->columnSpanFull()
                     ->placeholder('https://www.facebook.com/facebook/videos/123456789/')
-                    ->helperText('Vidéo ou reel Facebook (…/videos/XXXX, …/reel/XXXX) ou reel Instagram (https://www.instagram.com/reel/XXXX).')
-                    ->rules(['regex:/^https:\/\/(www\.)?(facebook\.com\/(.+\/videos\/|reel\/|watch\/?\?v=)|instagram\.com\/(reels?|p|tv)\/)[^\s]+$/'])
+                    ->helperText('Vidéo ou reel Facebook (…/videos/XXXX, …/reel/XXXX), reel Instagram (https://www.instagram.com/reel/XXXX) ou vidéo Cloudinary (https://res.cloudinary.com/…/video/upload/….mp4).')
+                    ->rules(['regex:/^https:\/\/((www\.)?(facebook\.com\/(.+\/videos\/|reel\/|watch\/?\?v=)|instagram\.com\/(reels?|p|tv)\/)|res\.cloudinary\.com\/[^\/\s]+\/video\/upload\/)[^\s]+$/'])
                     ->validationMessages([
-                        'regex' => 'L’URL doit être une vidéo Facebook ou un reel Instagram.',
+                        'regex' => 'L’URL doit être une vidéo Facebook, un reel Instagram ou une vidéo Cloudinary.',
                     ]),
 
                 Forms\Components\Toggle::make('is_published')

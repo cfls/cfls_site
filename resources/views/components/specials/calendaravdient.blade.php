@@ -132,6 +132,32 @@
                     </div>
                 </template>
 
+                <!-- SI HAY VIDEO DE CLOUDINARY -->
+                <template x-if="videoDisponible(selectedDay) && useCloudinaryVideo(selectedDay)">
+                    <div class="w-full flex justify-center relative">
+
+                        <!-- LOADER -->
+                        <div
+                                x-show="loading"
+                                class="absolute inset-0 flex items-center justify-center bg-white/40 dark:bg-black/40 backdrop-blur-md rounded-xl z-20"
+                        >
+                            <div class="animate-spin rounded-full h-12 w-12 border-4 border-red-500 border-t-transparent"></div>
+                        </div>
+
+                        <!-- VIDEO CLOUDINARY -->
+                        <video
+                                class="rounded-xl shadow-lg bg-black"
+                                style="height: min(600px, 65vh); width: auto; max-width: 100%; object-fit: contain;"
+                                :src="videos[selectedDay]"
+                                controls
+                                autoplay
+                                playsinline
+                                x-on:loadeddata="loading = false"
+                                x-on:error="loading = false"
+                        ></video>
+                    </div>
+                </template>
+
 
 
 
@@ -216,6 +242,9 @@
                     // Extrait le code du post (ignore "/" final et ?igsh=...)
                     const match = this.videos[day].match(/instagram\.com\/(?:reels?|p|tv)\/([A-Za-z0-9_-]+)/);
                     return `https://www.instagram.com/reel/${match?.[1]}/embed`;
+                },
+                useCloudinaryVideo(day) {
+                    return this.videos[day]?.includes("res.cloudinary.com");
                 },
                 videoDisponible(day) {
                     return !!this.videos[day];
