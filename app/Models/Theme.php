@@ -24,7 +24,7 @@ class Theme extends Model
     {
         return $this->hasMany(VideoTheme::class, 'theme_id')
             ->where('active', 1)
-            ->orderBy('title', 'asc');
+            ->orderBy('sort_key');
     }
 
     // Solo videos principales

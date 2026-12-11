@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\FrenchSort;
 use Cloudinary\Configuration\Configuration;
 use Cloudinary\Api\Search\SearchApi;
 use Illuminate\Support\Facades\DB;
@@ -41,6 +42,7 @@ class VideoController extends Controller
                 ['slug' => $slug], // condición única
                 [
                     'title'      => $title,
+                    'sort_key'   => FrenchSort::key($title),
                     'theme_id'   => 10,
                     'syllabu_id' => 2,
                     'url'        => $video['url'],

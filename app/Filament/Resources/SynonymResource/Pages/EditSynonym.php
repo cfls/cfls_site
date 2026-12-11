@@ -58,9 +58,9 @@ class EditSynonym extends EditRecord
             'video_theme_cloudinary_id',
             SynonymResource::getGroupIds($record)
         )
-            ->orderBy('word')
             ->pluck('word')
             ->unique()
+            ->sortByFrench()
             ->map(fn ($w) => ['word' => $w])
             ->values()
             ->toArray();

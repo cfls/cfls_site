@@ -17,22 +17,13 @@ class VideoModal extends Component
 
     public function openByTitle(string $title): void
     {
-        $stripBase = static function (string $t): string {
-            $pos = mb_strpos($t, ' (');
-            if ($pos === false || $pos === 0) return $t;
-            return preg_match('/^\d/', mb_substr($t, $pos + 2)) ? trim(mb_substr($t, 0, $pos)) : $t;
-        };
-
+        // Same grouping as Dictionary::query(), so the carousel shows every
+        // variant the list counted (e.g. the 4 "Été (… main…) (n)" signs).
         $items = VideoTheme::query()
             ->where('active', true)
-            ->where(function ($q) use ($title) {
-                $q->where('title', $title)
-                  ->orWhere('title', 'like', $title . ' (%');
-            })
-            ->orderBy('title')
-            ->get()
-            ->filter(fn($data) => $stripBase($data->title) === $title)
-            ->values();
+            ->whereRaw(VideoTheme::displayTitleSql() . ' = ?', [$title])
+            ->orderBy('sort_key')
+            ->get();
 
         if ($items->isEmpty()) {
             $this->dispatch('notify', type: 'error', message: 'Vidéo introuvable');
@@ -51,9 +42,9 @@ class VideoModal extends Component
 
         $ids = $items->pluck('id')->toArray();
         $this->synonyms = Synonym::whereIn('video_theme_cloudinary_id', $ids)
-            ->orderBy('word')
             ->pluck('word')
             ->unique()
+            ->sortByFrench()
             ->values()
             ->toArray();
 

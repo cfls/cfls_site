@@ -83,16 +83,16 @@ class SynonymResource extends Resource
         $expr = self::stripExpr('title');
 
         $inner = VideoTheme::query()
-            ->selectRaw("id, ({$expr}) as display_title")
+            ->selectRaw("id, sort_key, ({$expr}) as display_title")
             ->where('active', true);
 
         $innerBase = $inner->toBase();
 
         return DB::table(DB::raw("({$innerBase->toSql()}) as sub"))
             ->mergeBindings($innerBase)
-            ->selectRaw('MIN(id) as id, display_title')
+            ->selectRaw('MIN(id) as id, display_title, MIN(sort_key) as sort_key')
             ->groupBy('display_title')
-            ->orderBy('display_title')
+            ->orderBy('sort_key')
             ->get()
             ->pluck('display_title', 'id')
             ->toArray();
@@ -135,7 +135,7 @@ class SynonymResource extends Resource
     public static function table(Table $table): Table
     {
         $sortByTitle = fn (Builder $query, string $direction): Builder =>
-            $query->orderByRaw('(' . self::stripExpr('title') . ") {$direction}");
+            $query->orderBy('sort_key', $direction);
 
         return $table
             ->columns([
@@ -149,7 +149,7 @@ class SynonymResource extends Resource
                     ->label('Synonymes')
                     ->getStateUsing(
                         fn (VideoTheme $record): string =>
-                            $record->synonyms->pluck('word')->sort()->join(' · ') ?: '—'
+                            $record->synonyms->pluck('word')->sortByFrench()->join(' · ') ?: '—'
                     )
                     ->wrap(),
 

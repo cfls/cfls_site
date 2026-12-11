@@ -8,11 +8,7 @@
         currentIdx: 0,
 
         currentTitle() {
-            const v = ($wire.videos ?? [])[this.currentIdx];
-            if (!v) return $wire.displayTitle ?? '';
-            return / \(\d+\)$/.test(v.title)
-                ? v.title.replace(/ \(\d+\)$/, '')
-                : v.title;
+            return $wire.displayTitle ?? '';
         },
 
         loadVideo(idx) {

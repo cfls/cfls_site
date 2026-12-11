@@ -30,7 +30,7 @@ class DictionaryController extends Controller
             $query->whereRaw('UPPER(SUBSTRING(title, 1, 1)) = ?', [strtoupper($letter)]);
         }
 
-        $query->orderBy('title', 'asc');
+        $query->orderBy('sort_key');
 
         $signs = $perPage ? $query->paginate((int) $perPage) : $query->get();
 

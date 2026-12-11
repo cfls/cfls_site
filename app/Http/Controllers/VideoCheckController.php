@@ -34,9 +34,9 @@ class VideoCheckController extends Controller
             'totales'  => $totales,
             'total'    => $totales->sum(),
             'temas'    => $syllabusId
-                ? Theme::where('syllabu_id', $syllabusId)->orderBy('title')->get(['id', 'title'])
-                : Theme::orderBy('title')->get(['id', 'title']),
-            'syllabus' => Syllabu::orderBy('title')->get(['id', 'title']),
+                ? Theme::where('syllabu_id', $syllabusId)->get(['id', 'title'])->sortByFrench('title')->values()
+                : Theme::get(['id', 'title'])->sortByFrench('title')->values(),
+            'syllabus' => Syllabu::get(['id', 'title'])->sortByFrench('title')->values(),
         ]);
     }
 

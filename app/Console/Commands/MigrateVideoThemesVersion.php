@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Support\FrenchSort;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -38,6 +39,10 @@ class MigrateVideoThemesVersion extends Command
                 ->only($destCols)
                 ->forget('id')
                 ->toArray();
+
+            if (array_key_exists('title', $data)) {
+                $data['sort_key'] = FrenchSort::key($data['title']);
+            }
 
             if (empty($data['slug'])) {
                 $this->warn("Fila sin slug, omitida.");

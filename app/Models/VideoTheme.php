@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\FrenchSort;
 use Cloudinary\Asset\Video;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
@@ -12,6 +13,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class VideoTheme extends Model
 {
     protected $table = 'video_themes_cloudinary';
+
+    /** Clave binaria de orden (FrenchSort): no se puede pasar a JSON. */
+    protected $hidden = ['sort_key'];
 
     protected $casts = [
         'custom_crop' => 'boolean',
@@ -39,6 +43,15 @@ class VideoTheme extends Model
     public const ZOOM_MAX = 130;
 
     public const ZOOM_DEFAULT = 115;
+
+    protected static function booted(): void
+    {
+        static::saving(function (VideoTheme $video) {
+            if ($video->isDirty('title') || $video->sort_key === null) {
+                $video->sort_key = FrenchSort::key($video->title);
+            }
+        });
+    }
 
     /** Output of the custom framing, before LSFBGo scales it down. */
     public const FRAME_WIDTH = 720;
@@ -230,6 +243,19 @@ class VideoTheme extends Model
     public function videoCheck(): HasOne
     {
         return $this->hasOne(VideoCheck::class, 'video_theme_cloudinary_id');
+    }
+
+    /**
+     * SQL for the word a video belongs to in the dictionary: a "(<digit>"
+     * anywhere marks a variant, so "Été (2 mains) (2)" -> "Été". The collation
+     * keeps accents apart (Sale ≠ Salé) but matches an accent typed as two
+     * characters (e + ´) with the single one, which unicode_ci does not.
+     */
+    public static function displayTitleSql(string $col = 'title'): string
+    {
+        return "TRIM(CASE WHEN {$col} REGEXP '[(][0-9]+' AND LOCATE(' (', {$col}) > 1"
+            . " THEN SUBSTRING({$col}, 1, LOCATE(' (', {$col}) - 1)"
+            . " ELSE {$col} END) COLLATE utf8mb4_0900_as_ci";
     }
 
     public function getDisplayTitleAttribute(): string
