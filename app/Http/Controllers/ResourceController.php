@@ -79,7 +79,7 @@ class ResourceController extends Controller
             ->where('status', 1)
             ->firstOrFail();
 
-        $videos = $category->videos->sortBy('title');
+        $videos = $category->videos->sortByFrench('title');
 
 
         // Decidir qué versión reproducir según el toggle del listado

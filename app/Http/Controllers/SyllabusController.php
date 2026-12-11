@@ -171,14 +171,14 @@ class SyllabusController extends Controller
         // Videos principales
         $videos = $baseQuery()
             ->where('type', 'principal')
-            ->orderBy('title')
+            ->orderBy('sort_key')
             ->get(['id', 'url as url_video', 'title'])
             ->toArray();
 
 // Videos del anexo (puede ser lista)
         $annexVideos = $baseQuery()
             ->where('type', 'pour_en_savoir_plus')
-            ->orderBy('title')
+            ->orderBy('sort_key')
             ->get(['id', 'url as url_video', 'title'])
             ->toArray();
 

@@ -56,15 +56,10 @@ class Dictionary extends Component
 
     protected function query()
     {
-        $stripExpr = "CASE"
-            . " WHEN title REGEXP '[(][0-9]+' AND LOCATE(' (', title) > 1"
-            . " THEN TRIM(SUBSTRING(title, 1, LOCATE(' (', title) - 1))"
-            . " ELSE title END";
-
         // Inner query computes display_title per row so the outer GROUP BY
         // references a real column — required by MySQL ONLY_FULL_GROUP_BY.
         $inner = VideoTheme::query()
-            ->selectRaw("id, title, ({$stripExpr}) as display_title")
+            ->selectRaw('id, title, sort_key, ' . VideoTheme::displayTitleSql() . ' as display_title')
             ->where('active', true);
 
         if ($this->letter !== 'tous') {
@@ -79,9 +74,9 @@ class Dictionary extends Component
 
         return DB::table(DB::raw("({$innerBase->toSql()}) as sub"))
             ->mergeBindings($innerBase)
-            ->selectRaw('MIN(id) as id, display_title, COUNT(*) as video_count')
+            ->selectRaw('MIN(id) as id, display_title, COUNT(*) as video_count, MIN(sort_key) as sort_key')
             ->groupBy('display_title')
-            ->orderBy('display_title');
+            ->orderBy('sort_key');
     }
 
     public function openVideo(int $id): void

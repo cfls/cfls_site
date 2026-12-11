@@ -18,7 +18,7 @@ class SynonymController extends Controller
         $videoThemes = VideoTheme::where('active', true)
             ->has('synonyms')
             ->with(['synonyms' => fn ($q) => $q->select('video_theme_cloudinary_id', 'word')])
-            ->orderBy('title')
+            ->orderBy('sort_key')
             ->select('id', 'title')
             ->get();
 
@@ -30,7 +30,7 @@ class SynonymController extends Controller
                 'synonyms'                  => $group
                     ->flatMap(fn (VideoTheme $vt) => $vt->synonyms->pluck('word'))
                     ->unique()
-                    ->sort()
+                    ->sortByFrench()
                     ->values(),
             ])
             ->values();
@@ -64,7 +64,7 @@ class SynonymController extends Controller
         $synonyms = $variants
             ->flatMap(fn (VideoTheme $vt) => $vt->synonyms->pluck('word'))
             ->unique()
-            ->sort()
+            ->sortByFrench()
             ->values();
 
         return $this->ok('OK', [

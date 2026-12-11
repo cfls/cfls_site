@@ -21,8 +21,9 @@ class VideoCarousel extends Component
             $this->category = $category;
             $this->vimeos = $category->videos()
                 ->where('status', 1)
-                ->orderBy('title')
-                ->get();
+                ->get()
+                ->sortByFrench('title')
+                ->values();
         }
     }
 
