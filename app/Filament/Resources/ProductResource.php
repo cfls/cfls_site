@@ -88,7 +88,8 @@ class ProductResource extends Resource
                             ->maxLength(255),
                         Forms\Components\TextInput::make('total_weight')
                             ->label('Poids total (g)')
-
+                            ->numeric()
+                            ->required(),
                     ])
                     ->label('Options du produit')
                     ->columns(1),
